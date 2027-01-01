@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Дві правди, одна брехня</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0; min-height: 100vh; padding: 28px 16px; color: #f7f7fb;
+      background: #12111d; display: flex; justify-content: center;
+    }
+    .app { width: 100%; max-width: 820px; }
+    h1 { margin: 0 0 6px; font-size: 32px; }
+    h1 span { color: #ff8ba7; }
+    .muted { color: #a6a8c3; font-size: 14px; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 18px 0; }
+    button {
+      border: 1px solid rgba(255,255,255,.16); background: #222136; color: #fff;
+      padding: 10px 16px; border-radius: 12px; cursor: pointer; font-weight: 600;
+    }
+    button.primary { background: #8b7cff; border-color: #8b7cff; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    .panel { background: #1a192b; border: 1px solid rgba(255,255,255,.12); border-radius: 20px; padding: 22px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+    input, select {
+      flex: 1; min-width: 180px; padding: 11px 14px; border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.16); background: #11101c; color: #fff; font-size: 15px;
+    }
+    .scores { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 14px 0; }
+    .score { background: #11101c; border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; }
+    .score.active { border-color: #ff8ba7; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 12px; }
+    .card {
+      position: relative; background: #11101c; border: 1.5px solid rgba(255,255,255,.14); border-radius: 16px;
+      padding: 24px 20px 20px; min-height: 140px; display: flex; align-items: center; justify-content: center;
+      text-align: center; cursor: pointer; font-size: 16px;
+    }
+    .card.truth { background: rgba(34,197,94,.18); border-color: #22c55e; }
+    .card.lie { background: rgba(244,63,94,.2); border-color: #f43f5e; }
+    .card.picked {
+      outline: 3px solid #f7f7fb;
+      outline-offset: 2px;
+      box-shadow: 0 0 0 4px rgba(139,124,255,.35);
+    }
+    .card-badge {
+      position: absolute; top: 10px; right: 10px;
+      font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+      background: rgba(247,247,251,.16); color: #fff; border: 1px solid rgba(255,255,255,.35);
+    }
+    .verdict { margin-top: 14px; padding: 14px; border-radius: 12px; text-align: center; font-weight: 800; font-size: 19px; }
+    .verdict.ok { background: rgba(34,197,94,.18); color: #86efac; }
+    .verdict.bad { background: rgba(244,63,94,.2); color: #fda4af; }
+    .item { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; background: #11101c; margin-bottom: 8px; }
+    .box { text-align: center; padding: 28px 16px; border: 1px dashed rgba(255,255,255,.22); border-radius: 16px; }
+    .err { color: #fda4af; font-size: 13px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>Дві правди, одна <span>брехня</span></h1>
+    <div class="muted">Почергові раунди та локальне збереження</div>
+
+    <div class="row" style="margin-top:16px"><button id="btnMake" class="primary" type="button">Створити кімнату</button><input id="roomInp" placeholder="Код кімнати" maxlength="6"><button id="btnJoin" type="button">Приєднатися</button></div>
+    <div id="netMsg" class="muted"></div>
+
+    <div class="tabs">
+      <button id="tabPlay" class="primary" type="button">Грати</button>
+      <button id="tabP1" type="button">Гравець 1</button>
+      <button id="tabP2" type="button">Гравець 2</button>
+    </div>
+
+    <div id="viewPlay" class="panel">
+      <div class="row" style="justify-content:space-between;">
+        <div class="row" style="margin:0;">
+          <label class="muted" for="roundsSel">Раундів на кожного:</label>
+          <select id="roundsSel" style="min-width:90px;flex:0;">
+            <option value="1">1</option>
+            <option value="2" selected>2</option>
+            <option value="3">3</option>
+          </select>
+        </div>
+        <button id="btnReset" type="button">Новий матч</button>
+      </div>
+      <div class="scores">
+        <div id="box1" class="score"><div><strong id="lbl1">Гравець 1</strong><div class="muted">вгадує <span id="for1">Гравця 2</span></div></div><strong id="sc1">0</strong></div>
+        <div id="box2" class="score"><div><strong id="lbl2">Гравець 2</strong><div class="muted">вгадує <span id="for2">Гравця 1</span></div></div><strong id="sc2">0</strong></div>
+      </div>
+      <div id="meta" class="muted"></div>
+      <div id="stage"></div>
+    </div>
+
+    <div id="viewEdit" class="panel" style="display:none;">
+      <div id="editBox">
+        <div class="row" style="justify-content:space-between;">
+          <input id="nameInp" type="text" style="max-width:260px;" />
+        </div>
+        <div class="row">
+          <input id="storyInp" type="text" placeholder="Історія..." />
+          <select id="typeSel" style="max-width:150px;">
+            <option value="truth">Правда</option>
+            <option value="lie">Брехня</option>
+          </select>
+          <button id="btnAdd" class="primary" type="button">Додати</button>
+        </div>
+        <div id="list"></div>
+      </div>
+    </div>
+  </div>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+const KEY='ttol_net_v1';
+const fresh=()=>({names:{p1:'Гравець 1',p2:'Гравець 2'},cards:{p1:[],p2:[]},G:null,room:'',me:''});
+let db=fresh();try{db=Object.assign(db,JSON.parse(localStorage.getItem(KEY)))}catch(_){}
+let me='',peer,conn,V=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(_){}};
+const send=m=>{if(conn&&conn.open)conn.send(m)};
+const status=t=>netMsg.textContent=t;
+
+function save(){store();syncLabels();if(me==='p1')update();else send({t:'me',name:db.names.p2,cards:db.cards.p2})}
+function syncLabels(){
+  for(const p of['p1','p2']){
+    const n=p==='p1'?1:2;
+    $('lbl'+n).textContent=db.names[p];$('for'+(3-n)).textContent=db.names[p];
+    const tab=$('tabP'+n);tab.textContent=db.names[p];tab.disabled=p!==me;
+    $('sc'+n).textContent=V?V.scores[p]:0;
+  }
+}
+function showTab(t){
+  viewPlay.style.display=t==='play'?'block':'none';
+  viewEdit.style.display=t==='me'?'block':'none';
+  [tabPlay,tabP1,tabP2].forEach(b=>b.className='');
+  ({play:tabPlay,me:me==='p1'?tabP1:tabP2})[t].className='primary';
+  syncLabels();if(t==='me')drawEditor();
+}
+function drawEditor(){
+  nameInp.value=db.names[me];
+  const a=db.cards[me];
+  list.innerHTML=a.length?a.map((c,i)=>`<div class="item"><span><strong>${c.type==='truth'?'Правда':'Брехня'}:</strong> ${esc(c.text)}</span><button type="button" data-i="${i}">Видалити</button></div>`).join(''):'<div class="muted">Потрібно ≥ 2 правдиві та ≥ 1 вигадана.</div>';
+  list.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{db.cards[me].splice(+b.dataset.i,1);save();drawEditor()});
+}
+
+/* Матчем керує пристрій гравця 1 */
+const newG=n=>({n,idx:0,scores:{p1:0,p2:0},used:{p1:[],p2:[]},round:null});
+const turn=G=>G.idx<G.n?{a:'p2',g:'p1'}:{a:'p1',g:'p2'};
+const shuffle=(a,n)=>{const c=a.slice();for(let i=c.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[c[i],c[j]]=[c[j],c[i]]}return c.slice(0,n)};
+function deal(G){
+  const {a}=turn(G),pool=db.cards[a];
+  const T=pool.filter(c=>c.type==='truth'),L=pool.filter(c=>c.type==='lie');
+  if(T.length<2||L.length<1)return;
+  let t=T.filter(c=>!G.used[a].includes(c.id)),l=L.filter(c=>!G.used[a].includes(c.id));
+  if(t.length<2||l.length<1){G.used[a]=[];t=T;l=L}
+  const p=[...shuffle(t,2),...shuffle(l,1)];p.forEach(c=>G.used[a].push(c.id));
+  G.round={cards:shuffle(p,3),pick:null};
+}
+function update(){
+  const G=db.G,over=G.idx>=G.n*2;
+  if(!over&&!G.round)deal(G);
+  store();
+  const r=G.round;
+  V={n:G.n,idx:G.idx,scores:G.scores,cards:r&&r.cards.map(c=>c.text),pick:r?r.pick:null,types:r&&r.pick!==null?r.cards.map(c=>c.type):null};
+  send({t:'view',V,names:db.names});drawRound();syncLabels();
+}
+function act(a,from){
+  const G=db.G;
+  if(a.do==='reset')db.G=newG([1,2,3].includes(a.n)?a.n:G.n);
+  else if(G.idx<G.n*2&&G.round&&from===turn(G).g){
+    const r=G.round;
+    if(a.do==='pick'&&r.pick===null&&r.cards[a.i]){r.pick=a.i;if(r.cards[a.i].type==='lie')G.scores[from]++}
+    if(a.do==='next'&&r.pick!==null){G.idx++;G.round=null}
+  }
+  update();
+}
+const ask=a=>{if(me==='p1')act(a,me);else send({t:'act',a})};
+
+function drawRound(){
+  box1.className=box2.className='score';
+  if(!V){meta.textContent='';stage.innerHTML='<div class="box muted">Створіть кімнату або приєднайтеся, щоб почати.</div>';return}
+  roundsSel.value=V.n;
+  const total=V.n*2,s=V.scores,N=db.names;
+  if(V.idx>=total){
+    meta.textContent='Кінець матчу';
+    stage.innerHTML=`<div class="box"><h3>${s.p1===s.p2?'Нічия':'Перемога: '+esc(s.p1>s.p2?N.p1:N.p2)}</h3><p class="muted">${s.p1} : ${s.p2}</p><button id="again" class="primary">Ще раз</button></div>`;
+    $('again').onclick=()=>ask({do:'reset'});return;
+  }
+  const {a,g}=turn(V),mine=g===me,done=V.pick!==null;
+  $(g==='p1'?'box1':'box2').classList.add('active');
+  if(!V.cards){meta.textContent='';stage.innerHTML=`<div class="box muted">Не вистачає карток гравця <strong>${esc(N[a])}</strong> (мін. 2 правдиві та 1 брехня).</div>`;return}
+  meta.textContent=`Раунд ${V.idx+1}/${total} • Вгадує ${N[g]}${mine?' (ваш хід)':''}`;
+  stage.innerHTML=`<div class="cards">${V.cards.map((t,i)=>{
+    const cls=[done?V.types[i]:'',done&&V.pick===i?'picked':''].filter(Boolean).join(' ');
+    const badge=done&&V.pick===i?'<span class="card-badge">Ваш вибір</span>':'';
+    return `<div class="card ${cls}" data-i="${i}">${badge}${esc(t)}</div>`;
+  }).join('')}</div>`
+    +(done?`<div class="verdict ${V.types[V.pick]==='lie'?'ok':'bad'}">${V.types[V.pick]==='lie'?'вірно':'не вірно'}</div>`:'')
+    +`<div class="row" style="justify-content:flex-end;margin-top:14px"><button id="nextBtn" class="primary" ${done&&mine?'':'disabled'}>Далі</button></div>`;
+  if(mine&&!done)stage.querySelectorAll('.card').forEach(el=>el.onclick
